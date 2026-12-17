@@ -93,6 +93,13 @@ class FeedControllerTest {
     }
 
     @Test
+    void ifModifiedSinceGives304() throws Exception {
+        String lastModified = mvc.perform(get(PATH)).andReturn().getResponse().getHeader("Last-Modified");
+
+        mvc.perform(get(PATH).header("If-Modified-Since", lastModified)).andExpect(status().isNotModified());
+    }
+
+    @Test
     void weakIfNoneMatchGives304() throws Exception {
         String etag = mvc.perform(get(PATH)).andReturn().getResponse().getHeader("ETag");
 
