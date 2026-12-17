@@ -142,7 +142,8 @@ One-time setup, outside this repository:
 
 1. Verify the namespace `org.letsemploy` on https://central.sonatype.com (DNS TXT record on
    `letsemploy.org`) and create a user token there.
-2. Create a GPG key and publish the public key to a keyserver (e.g. `keys.openpgp.org`).
+2. Create a GPG key and publish the public key to `keyserver.ubuntu.com` (on `keys.openpgp.org` the key
+   has no user ID until you verify its email, and Central's signature check can fail).
 3. In the GitHub repository settings, create the environment `maven-central` with the secrets
    `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD`, `GPG_PRIVATE_KEY` (ASCII-armored) and
    `GPG_PASSPHRASE`.
