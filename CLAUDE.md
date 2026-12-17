@@ -18,6 +18,7 @@ mvn test -Dtest=NormalizerTest#descriptionIsTruncatedAtWordBoundary   # one meth
 
 - **Plugin versions:** the compiler and Surefire plugins are pinned in `pom.xml`. Spring Boot is imported as a BOM, not as a parent, so it manages no plugin versions, and the system Maven would otherwise use Surefire 2.17, which silently runs no JUnit 5 tests.
 - **CI:** `.github/workflows/ci.yml` runs `mvn -B verify` on Java 17 and 25.
+- **Release:** a tag `vX.Y.Z` runs `.github/workflows/release.yml`. It reuses `ci.yml` through `workflow_call`, refuses other tag formats, sets the version from the tag with `versions:set` (the POM stays at `0.1.0-SNAPSHOT`), and runs `mvn -Prelease deploy`. The `release` profile adds sources, javadoc and GPG signing, and publishes through `central-publishing-maven-plugin` with `autoPublish`. Central releases are permanent. Secrets live in the GitHub environment `maven-central`. `mvn -Prelease verify` builds a release locally and needs a GPG key.
 - **Renovate:** `renovate.json` groups minor and patch updates into one weekly PR and auto-merges it once CI passes.
 
 ## Architecture

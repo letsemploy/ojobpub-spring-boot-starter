@@ -127,6 +127,29 @@ against the copy in `src/test/resources/ojobpub.schema.json`.
 Dependencies are updated by Renovate (`renovate.json`): minor and patch updates are grouped weekly
 and auto-merged once CI passes; majors wait for review.
 
+## Release
+
+Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: CI first, then the version is set
+from the tag (the POM stays at `0.1.0-SNAPSHOT`), and the signed artifacts with sources and javadoc
+are published to Maven Central automatically. Central releases are permanent; tags other than
+`vX.Y.Z` are refused.
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+One-time setup, outside this repository:
+
+1. Verify the namespace `org.letsemploy` on https://central.sonatype.com (DNS TXT record on
+   `letsemploy.org`) and create a user token there.
+2. Create a GPG key and publish the public key to a keyserver (e.g. `keys.openpgp.org`).
+3. In the GitHub repository settings, create the environment `maven-central` with the secrets
+   `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD`, `GPG_PRIVATE_KEY` (ASCII-armored) and
+   `GPG_PASSPHRASE`.
+
+Build the release locally without publishing: `mvn -Prelease verify` (needs a GPG key; the
+passphrase comes from `MAVEN_GPG_PASSPHRASE`).
+
 ## License
 
 Apache-2.0
