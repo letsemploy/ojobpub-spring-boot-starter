@@ -110,7 +110,8 @@ SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
   redirect or proxy that URL to the app, see
   [Serve the Feed](https://docs.letsemploy.org/publishing/serve/).
 
-Replace any bean (`Normalizer`, `FeedService`, `FeedController`) by declaring your own.
+Replace any bean (`Normalizer`, `FeedService`, `FeedController`, or the route `ojobpubRouterFunction`) by
+declaring your own.
 
 ## Development
 

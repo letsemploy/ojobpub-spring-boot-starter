@@ -7,10 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.letsemploy.ojobpub.JobSource;
 import org.letsemploy.ojobpub.feed.FeedController;
 import org.letsemploy.ojobpub.feed.FeedService;
+import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FilterType;
 
 class OJobPubAutoConfigurationTest {
 
@@ -44,6 +47,27 @@ class OJobPubAutoConfigurationTest {
         FeedController myController(FeedService service) {
             return new FeedController(service);
         }
+    }
+
+    /** An application whose component scan covers the starter's packages, as one in org.letsemploy would. */
+    @Configuration(proxyBeanMethods = false)
+    @ComponentScan(basePackages = "org.letsemploy", excludeFilters = {
+            @ComponentScan.Filter(type = FilterType.REGEX, pattern = ".*Test.*"),
+            @ComponentScan.Filter(type = FilterType.CUSTOM, classes = AutoConfigurationExcludeFilter.class)})
+    static class ScanningApp {}
+
+    @Test
+    void componentScanOfStarterPackagesRegistersNothing() {
+        runner.withUserConfiguration(ScanningApp.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(FeedController.class);
+        });
+    }
+
+    @Test
+    void failsWithMarkupOnlyEmployerName() {
+        runner.withUserConfiguration(OneSource.class).withPropertyValues("ojobpub.employer.name=<Acme>")
+                .run(context -> assertThat(context).getFailure().rootCause().hasMessageContaining("ojobpub.employer.name must be set"));
     }
 
     @Test

@@ -65,7 +65,7 @@ Records mirroring the schema, field names = oJobPub names:
 
 - `Job(String title, URI url, JobType jobType, String language, LocalDate publishedAt, List<Location> locations, String description, String category, String referenceId, LocalDate startDate, LocalDate endDate, LocalDate applyBefore, ExperienceLevel experienceLevel, WorkType workType, WorkLoad workLoad, Salary salary, List<String> tags)` with a builder: `Job.builder(title, url, jobType, language, publishedAt)` for the required fields (locations may fall back to the employer HQ), setters for the rest. No default for `publishedAt`: a "today" default would change the hash, `lastUpdated` and ETag every day (my call, matches WordPress/TYPO3, which make a missing `publishedAt` an issue).
 - `Location(String city, String country)`
-- `WorkLoad(Double minPercentage, Double maxPercentage)`
+- `WorkLoad(BigDecimal minPercentage, BigDecimal maxPercentage)`
 - `Salary(BigDecimal min, BigDecimal max, String currency, SalaryInterval interval)`
 - Enums `JobType`, `ExperienceLevel`, `WorkType`, `SalaryInterval`, each carrying its JSON value (`ON_SITE` → `"on-site"`).
 

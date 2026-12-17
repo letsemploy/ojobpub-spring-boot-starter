@@ -52,18 +52,21 @@ public final class FeedService {
 
     /** Builds the feed; throws {@link FeedUnavailableException} if there is nothing trustworthy to serve. */
     public Feed build() {
-        List<Job> raw;
+        Normalizer.Result result;
         try {
-            raw = source.jobs();
+            List<Job> raw = source.jobs();
+            if (raw == null) {
+                log.error("oJobPub: JobSource returned null, serving 503");
+                throw new FeedUnavailableException("JobSource returned null", null);
+            }
+            // inside the try: a lazy list (e.g. a Hibernate collection) may fail only when read
+            result = normalizer.jobs(raw, employer.location());
+        } catch (FeedUnavailableException e) {
+            throw e;
         } catch (RuntimeException e) {
             log.error("oJobPub: JobSource failed, serving 503", e);
             throw new FeedUnavailableException("JobSource failed", e);
         }
-        if (raw == null) {
-            log.error("oJobPub: JobSource returned null, serving 503");
-            throw new FeedUnavailableException("JobSource returned null", null);
-        }
-        Normalizer.Result result = normalizer.jobs(raw, employer.location());
         logIssues(result.issues());
         if (result.jobs().isEmpty() && !result.issues().isEmpty()) {
             log.error("oJobPub: all {} jobs are invalid, serving 503", result.issues().size());

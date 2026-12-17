@@ -137,6 +137,24 @@ class FeedServiceTest {
     }
 
     @Test
+    void listFailingOnReadIsUnavailable() {
+        List<Job> lazy = new java.util.AbstractList<>() {
+            @Override
+            public Job get(int index) {
+                throw new IllegalStateException("no session");
+            }
+
+            @Override
+            public int size() {
+                throw new IllegalStateException("no session");
+            }
+        };
+        FeedService failing = new FeedService(() -> lazy, new Normalizer(clock), acme, clock);
+
+        assertThatThrownBy(failing::build).isInstanceOf(FeedUnavailableException.class);
+    }
+
+    @Test
     void allJobsInvalidIsUnavailable() {
         jobs.add(Job.builder("A", URI.create("https://acme.example/a"), JobType.PERMANENT, "xx", LocalDate.of(2026, 12, 1)).build());
         jobs.add(Job.builder("B", URI.create("https://acme.example/b"), JobType.PERMANENT, "xx", LocalDate.of(2026, 12, 1)).build());

@@ -1,5 +1,6 @@
 package org.letsemploy.ojobpub.autoconfigure;
 
+import org.letsemploy.ojobpub.feed.Normalizer;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
@@ -35,10 +36,11 @@ public class OJobPubProperties implements Validator {
 
     @Override
     public void validate(Object target, Errors errors) {
-        String name = ((OJobPubProperties) target).getEmployer().getName();
-        if (name == null || name.isBlank()) {
+        // checked as published: a name of only markup is empty once the normalizer strips it
+        String name = Normalizer.text(((OJobPubProperties) target).getEmployer().getName(), Integer.MAX_VALUE);
+        if (name.isEmpty()) {
             errors.rejectValue("employer.name", "required", "ojobpub.employer.name must be set");
-        } else if (name.trim().codePointCount(0, name.trim().length()) > 255) {
+        } else if (name.codePointCount(0, name.length()) > 255) {
             errors.rejectValue("employer.name", "length", "ojobpub.employer.name must be at most 255 characters");
         }
     }
