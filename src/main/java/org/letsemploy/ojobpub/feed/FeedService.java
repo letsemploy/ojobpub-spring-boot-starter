@@ -7,8 +7,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import org.letsemploy.ojobpub.Job;
@@ -25,8 +23,6 @@ import tools.jackson.databind.json.JsonMapper;
 public final class FeedService {
 
     private static final Logger log = LoggerFactory.getLogger(FeedService.class);
-    private static final Comparator<Job> ORDER =
-            Comparator.comparing(Job::publishedAt).reversed().thenComparing(job -> job.url().toString());
 
     // private mapper: the application's Jackson settings must not change the document
     private final JsonMapper mapper = JsonMapper.builder()
@@ -73,8 +69,7 @@ public final class FeedService {
             log.error("oJobPub: all {} jobs are invalid, serving 503", result.issues().size());
             throw new FeedUnavailableException("all " + result.issues().size() + " jobs are invalid", null);
         }
-        List<Job> jobs = new ArrayList<>(result.jobs());
-        jobs.sort(ORDER);
+        List<Job> jobs = result.jobs(); // sorted by the normalizer
 
         String hash = sha256(mapper.writeValueAsBytes(List.of(employer, jobs)));
         State current = update(hash);

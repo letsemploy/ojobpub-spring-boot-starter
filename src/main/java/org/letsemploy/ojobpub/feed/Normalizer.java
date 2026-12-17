@@ -2,9 +2,11 @@ package org.letsemploy.ojobpub.feed;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -41,7 +43,11 @@ public final class Normalizer {
     private static final Set<String> CURRENCIES =
             Currency.getAvailableCurrencies().stream().map(Currency::getCurrencyCode).collect(Collectors.toUnmodifiableSet());
 
-    /** Jobs that may be published, in input order, and the ones left out. */
+    /** Newest first; the full record breaks ties so the duplicate-url winner does not depend on input order. */
+    static final Comparator<Job> ORDER = Comparator.comparing(Job::publishedAt).reversed()
+            .thenComparing(job -> job.url().toString()).thenComparing(Job::toString);
+
+    /** Jobs that may be published, sorted by {@link #ORDER}, and the ones left out. */
     public record Result(List<Job> jobs, List<Issue> issues) {}
 
     private final Clock clock;
@@ -54,7 +60,7 @@ public final class Normalizer {
     public Employer employer(Employer raw) {
         Location location = raw.location() == null ? null : location(raw.location());
         return new Employer(text(raw.name(), MAX_SHORT_TEXT), location == null ? new Location(null, null) : location,
-                emptyToNull(text(raw.industry(), MAX_SHORT_TEXT)), emptyToNull(trim(raw.url())));
+                emptyToNull(text(raw.industry(), MAX_SHORT_TEXT)), employerUrl(raw.url()));
     }
 
     /**
@@ -68,7 +74,8 @@ public final class Normalizer {
         Location hq = headquarters == null ? null : location(headquarters);
         List<Job> jobs = new ArrayList<>();
         List<Issue> issues = new ArrayList<>();
-        Set<URI> urls = new HashSet<>();
+        record Candidate(Job clean, String reference) {}
+        List<Candidate> candidates = new ArrayList<>();
         for (int i = 0; i < raw.size(); i++) {
             Job job = raw.get(i);
             if (job == null) {
@@ -80,13 +87,19 @@ public final class Normalizer {
             }
             List<String> errors = new ArrayList<>();
             Job clean = job(job, hq, errors);
-            if (errors.isEmpty() && !urls.add(clean.url())) {
-                errors.add("duplicate url");
-            }
             if (errors.isEmpty()) {
-                jobs.add(clean);
+                candidates.add(new Candidate(clean, reference(job, i)));
             } else {
                 issues.add(new Issue(reference(job, i), List.copyOf(errors)));
+            }
+        }
+        candidates.sort(Comparator.comparing(Candidate::clean, ORDER));
+        Set<URI> urls = new HashSet<>();
+        for (Candidate candidate : candidates) {
+            if (urls.add(candidate.clean().url())) {
+                jobs.add(candidate.clean());
+            } else {
+                issues.add(new Issue(candidate.reference(), List.of("duplicate url")));
             }
         }
         return new Result(List.copyOf(jobs), List.copyOf(issues));
@@ -101,8 +114,8 @@ public final class Normalizer {
         if (!LANGUAGES.contains(language)) {
             errors.add("language must be an ISO 639-1 code");
         }
-        if (raw.publishedAt() == null) {
-            errors.add("publishedAt is missing");
+        if (date(raw.publishedAt()) == null) {
+            errors.add("publishedAt is missing or not a date with a 4-digit year");
         }
         if (raw.jobType() == null) {
             errors.add("jobType is missing");
@@ -122,16 +135,15 @@ public final class Normalizer {
         if (locations.isEmpty()) {
             errors.add("at least one location with city or country is required");
         }
-        URI url = raw.url();
-        if (url == null || !url.isAbsolute() || url.getHost() == null
-                || !("http".equalsIgnoreCase(url.getScheme()) || "https".equalsIgnoreCase(url.getScheme()))) {
+        URI url = httpUrl(raw.url());
+        if (url == null) {
             errors.add("url is missing or not an absolute http(s) URL");
         }
         return new Job(title, url, raw.jobType(), language, raw.publishedAt(), List.copyOf(locations),
                 emptyToNull(text(raw.description(), MAX_DESCRIPTION)),
                 emptyToNull(text(raw.category(), MAX_SHORT_TEXT)),
                 emptyToNull(text(raw.referenceId(), MAX_SHORT_TEXT)),
-                raw.startDate(), raw.endDate(), raw.applyBefore(), raw.experienceLevel(), raw.workType(),
+                date(raw.startDate()), date(raw.endDate()), date(raw.applyBefore()), raw.experienceLevel(), raw.workType(),
                 workLoad(raw.workLoad()), salary(raw.salary()), tags(raw.tags()));
     }
 
@@ -176,6 +188,33 @@ public final class Normalizer {
             end--;
         }
         return value.substring(0, end);
+    }
+
+    /** An absolute http(s) URL, percent-encoded to ASCII as RFC 3986 requires, or {@code null}. */
+    private static URI httpUrl(URI url) {
+        if (url == null || !url.isAbsolute() || url.getHost() == null
+                || !("http".equalsIgnoreCase(url.getScheme()) || "https".equalsIgnoreCase(url.getScheme()))) {
+            return null;
+        }
+        return URI.create(url.toASCIIString());
+    }
+
+    private static String employerUrl(String value) {
+        String trimmed = trim(value);
+        if (trimmed == null) {
+            return null;
+        }
+        try {
+            URI url = httpUrl(new URI(trimmed));
+            return url == null ? null : url.toString();
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    /** The schema's full-date has a 4-digit year; others (e.g. {@link LocalDate#MAX}) are treated as absent. */
+    private static LocalDate date(LocalDate value) {
+        return value == null || value.getYear() < 0 || value.getYear() > 9999 ? null : value;
     }
 
     /** A location with a valid city or country, or {@code null}. Unknown countries are dropped. */

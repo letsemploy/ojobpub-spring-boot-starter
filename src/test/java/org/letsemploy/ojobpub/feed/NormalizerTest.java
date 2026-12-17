@@ -246,6 +246,49 @@ class NormalizerTest {
     }
 
     @Test
+    void nonAsciiUrlIsPercentEncoded() {
+        Job job = Job.builder("Dev", URI.create("https://acme.example/jobs/zürich"), JobType.PERMANENT, "de",
+                LocalDate.of(2026, 12, 1)).location("Bern", "CH").build();
+
+        assertThat(single(job).url().toString()).isEqualTo("https://acme.example/jobs/z%C3%BCrich");
+    }
+
+    @Test
+    void invalidEmployerUrlIsDropped() {
+        assertThat(normalizer.employer(new Employer("Acme", null, null, "www.acme.ch")).url()).isNull();
+        assertThat(normalizer.employer(new Employer("Acme", null, null, "https://acme.ch/über uns")).url()).isNull();
+        assertThat(normalizer.employer(new Employer("Acme", null, null, "https://acme.ch/über")).url())
+                .isEqualTo("https://acme.ch/%C3%BCber");
+    }
+
+    @Test
+    void datesBeyondFourDigitYearsAreDropped() {
+        Job job = builder().applyBefore(LocalDate.MAX).endDate(LocalDate.of(10000, 1, 1)).startDate(LocalDate.MIN).build();
+
+        Job normalized = single(job);
+
+        assertThat(normalized.applyBefore()).isNull();
+        assertThat(normalized.endDate()).isNull();
+        assertThat(normalized.startDate()).isNull();
+    }
+
+    @Test
+    void publishedAtBeyondFourDigitYearsIsIssue() {
+        Job job = Job.builder("Dev", URI.create("https://example.com/jobs/1"), JobType.PERMANENT, "de", LocalDate.MAX)
+                .location("Bern", "CH").build();
+
+        assertThat(singleIssue(job).reasons()).anyMatch(r -> r.contains("publishedAt"));
+    }
+
+    @Test
+    void duplicateUrlWinnerDoesNotDependOnOrder() {
+        Job a = builder().category("A").build();
+        Job b = builder().category("B").build();
+
+        assertThat(normalize(a, b).jobs()).isEqualTo(normalize(b, a).jobs());
+    }
+
+    @Test
     void employerIsNormalized() {
         Employer employer = normalizer.employer(new Employer(" Acme ", null, "", "https://acme.example"));
 

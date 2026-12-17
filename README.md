@@ -66,6 +66,9 @@ the jobs is expensive, cache inside your `JobSource`.
 - Tags: trimmed, de-duplicated (case-insensitive), tags over 28 characters dropped, at most 16 kept.
 - Salary and workload: negative amounts and workloads over 100 % are dropped, swapped min/max fixed.
 - A job without a location gets the employer's headquarters.
+- URLs are percent-encoded (`/jobs/zürich` → `/jobs/z%C3%BCrich`); an `ojobpub.employer.url` that is not an
+  absolute http(s) URL is left out.
+- Optional dates outside the years 0000–9999 (e.g. `LocalDate.MAX` as "open-ended") are left out.
 - Jobs whose `applyBefore` has passed are left out.
 - A job that is still invalid (missing title, `jobType`, `publishedAt`, unknown language, no
   absolute http(s) URL, a URL used twice) is left out and logged at WARN with the reason. It never
